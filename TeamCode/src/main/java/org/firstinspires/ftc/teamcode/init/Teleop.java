@@ -38,8 +38,8 @@ public class Teleop extends OpMode {
     private Servo launchServo;
 
     // Launch servo positions
-    private static final double LAUNCH_RETRACTED = 0.25;
-    private static final double LAUNCH_EXTENDED = 0.0;
+    private static final double LAUNCH_EXTENDED = 0.25;
+    private static final double LAUNCH_RETRACTED = 0.0;
 
     private boolean launchExtended = false;
     private boolean previousB = false;
@@ -76,7 +76,7 @@ public class Teleop extends OpMode {
         );
 
         // Set initial launch servo position
-        launchServo.setPosition(LAUNCH_RETRACTED);
+        launchServo.setPosition(LAUNCH_EXTENDED);
         launchExtended = false;
 
         // Set initial Flower servo position
@@ -142,9 +142,9 @@ public class Teleop extends OpMode {
             launchExtended = !launchExtended;
 
             if (launchExtended) {
-                launchServo.setPosition(LAUNCH_EXTENDED);
-            } else {
                 launchServo.setPosition(LAUNCH_RETRACTED);
+            } else {
+                launchServo.setPosition(LAUNCH_EXTENDED);
             }
         }
 
@@ -153,6 +153,16 @@ public class Teleop extends OpMode {
         // =========================================
         // FLYWHEEL - GAMEPAD 2
         // =========================================
+
+        // If someone revs the flywheel, we want to open the launch servo.
+        // When they let go of the launch servo trigger, we want to automatically
+        // close the launch servo.
+        if (Math.abs(gamepad2.left_trigger) > 0.1) {
+            launchServo.setPosition(LAUNCH_RETRACTED);
+        } else {
+            launchServo.setPosition(LAUNCH_EXTENDED
+            );
+        }
 
         // Maintain flywheel control
         launcher.setMotorRPM(

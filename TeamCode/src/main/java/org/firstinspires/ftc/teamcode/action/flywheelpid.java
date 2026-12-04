@@ -25,12 +25,15 @@ public class flywheelpid {
 
     // Normal flywheel target RPM
     public double lowVelocity = 2750;
-  //  public double highVelocity = 2750;
+    //  public double highVelocity = 2750;
 
     // Reverse flywheel target RPM
     private double reverseRPM = 50;
 
     private double targetRpm = 0;
+    public boolean isRevving() {
+        return targetRpm != 0;
+    }
 
     private Telemetry telemetry;
 

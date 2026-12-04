@@ -34,7 +34,7 @@ public class GoalDelayAuto1 extends LinearOpMode {
 
     // Movement times
     private static final long STRAFE_LEFT_TIME_MS = 2000;
-    private static final long FINAL_FORWARD_TIME_MS = 1000;
+    private static final long FINAL_FORWARD_TIME_MS = 4000;
 
     // Shooting settings
     private static final double TARGET_RPM = 2750;
