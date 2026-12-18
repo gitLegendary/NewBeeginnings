@@ -1,9 +1,14 @@
+
 package org.firstinspires.ftc.teamcode.init;
 
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
-// import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.ServoImplEx;
+import com.qualcomm.robotcore.hardware.PwmControl;
 
 import org.firstinspires.ftc.teamcode.action.mecanumdrive;
 import org.firstinspires.ftc.teamcode.action.flywheelpid;
@@ -17,29 +22,32 @@ public class Teleop extends OpMode {
     // Flywheel
     private flywheelpid launcher = new flywheelpid();
 
-    // Intake motors
+    // Intake motor
     private DcMotor intake;
 
-
     // Flower servo
-    // private Servo flowerServo;
+    private Servo flowerServo;
 
-    // Servo position tracking
-    // private int flowerPosition = 0;
-    // private boolean previousA = false;
+    // Flower state tracking
+    private boolean flowerExtended = false;
+    private boolean previousA = false;
 
-    // Servo positions
-    // private static final double FLOWER_RETRACTED = 1.0;
-    // private static final double FLOWER_EXTENDED_HALF = 0.15;
-    // private static final double FLOWER_EXTENDED = 0.0;
+    // Flower servo positions
+    // First press moves DOWN; second press moves UP.
+    private static final double FLOWER_EXTENDED = 0.0;
+    private static final double FLOWER_RETRACTED = 0.40;
 
-    // Launch servo
+    // Turret servos
+    private CRServo turretServo1;
+    private CRServo turretServo2;
+
+    private static final double TURRET_POWER = 0.5;
+    private static final double TURRET_DEADZONE = 0.05;
+
+    // Launch servo (currently disabled)
     // private Servo launchServo;
-
-    // Launch servo positions
     // private static final double LAUNCH_EXTENDED = 0.25;
     // private static final double LAUNCH_RETRACTED = 0.0;
-
     // private boolean launchExtended = false;
     // private boolean previousB = false;
 
@@ -59,37 +67,58 @@ public class Teleop extends OpMode {
         // Initialize flywheel
         launcher.init(this);
 
-        // Initialize intakes
+        // Initialize intake
         intake = hardwareMap.get(
                 DcMotor.class, "Intake");
 
+        // Initialize flower servo
+        flowerServo = hardwareMap.get(
+                Servo.class, "Flower Servo");
 
-        // Initialize Flower servo
-        // flowerServo = hardwareMap.get(
-        //         Servo.class, "Flower Servo");
+        flowerServo.setDirection(Servo.Direction.FORWARD);
 
-        // Initialize Launch servo
-        // launchServo = hardwareMap.get(
-        //         Servo.class, "Launch Servo"
-        // );
+        // Enable the goBILDA full 300-degree PWM range
+        ((ServoImplEx) flowerServo).setPwmRange(
+                new PwmControl.PwmRange(500, 2500));
 
-        // Set initial launch servo position
-        // launchServo.setPosition(LAUNCH_EXTENDED);
-        // launchExtended = false;
+        // Initialize fully UP
+        flowerExtended = false;
+        flowerServo.setPosition(0.0);
 
-        // Set initial Flower servo position
-        // flowerServo.setPosition(FLOWER_RETRACTED);
+        // Initialize turret servos
+        turretServo1 = hardwareMap.get(
+                CRServo.class, "Turret Servo 1");
 
-        // Initialize intake motors
+        turretServo2 = hardwareMap.get(
+                CRServo.class, "Turret Servo 2");
+
+        // Set second turret servo direction
+        turretServo2.setDirection(
+                DcMotorSimple.Direction.FORWARD);
+
+        // Initialize intake motor
         intake.setZeroPowerBehavior(
                 DcMotor.ZeroPowerBehavior.BRAKE);
 
-
         telemetry.addLine("TeleOp Initialized");
-        // telemetry.addLine("Gamepad 2 A: Toggle Flower Servo");
-        // telemetry.addLine("Gamepad 2 B: Toggle Launch Servo");
-        telemetry.addLine("Gamepad 2 Bumpers: Control Intakes");
+        telemetry.addLine("Gamepad 2 A: Toggle Flower Servo");
+        telemetry.addLine("Gamepad 2 Right Stick X: Turret");
+        telemetry.addLine("Gamepad 2 Bumpers: Control Intake");
         telemetry.update();
+    }
+
+    // Move flower servo
+    private void setFlowerServo(boolean extended) {
+
+        flowerServo.setPosition(
+                extended ? FLOWER_EXTENDED : FLOWER_RETRACTED);
+    }
+
+    // Spin both turret servos together
+    private void setTurretPower(double power) {
+
+        turretServo1.setPower(power);
+        turretServo2.setPower(power);
     }
 
     @Override
@@ -109,59 +138,31 @@ public class Teleop extends OpMode {
         // FLOWER SERVO - GAMEPAD 2 A
         // =========================================
 
-        // if (gamepad2.a && !previousA) {
-        //
-        //     flowerPosition++;
-        //
-        //     if (flowerPosition > 2) {
-        //         flowerPosition = 0;
-        //     }
-        //
-        //     if (flowerPosition == 0) {
-        //         flowerServo.setPosition(FLOWER_RETRACTED);
-        //     }
-        //     else if (flowerPosition == 1) {
-        //         flowerServo.setPosition(FLOWER_EXTENDED_HALF);
-        //     }
-        //     else {
-        //         flowerServo.setPosition(FLOWER_EXTENDED);
-        //     }
-        // }
-        //
-        // previousA = gamepad2.a;
+        if (gamepad2.a && !previousA) {
+
+            flowerExtended = !flowerExtended;
+
+            setFlowerServo(flowerExtended);
+        }
+
+        previousA = gamepad2.a;
 
         // =========================================
-        // LAUNCH SERVO - GAMEPAD 2 B
+        // TURRET - GAMEPAD 2 RIGHT STICK
         // =========================================
 
-        // if (gamepad2.b && !previousB) {
-        //
-        //     launchExtended = !launchExtended;
-        //
-        //     if (launchExtended) {
-        //         launchServo.setPosition(LAUNCH_RETRACTED);
-        //     } else {
-        //         launchServo.setPosition(LAUNCH_EXTENDED);
-        //     }
-        // }
-        //
-        // previousB = gamepad2.b;
+        double turretInput = gamepad2.right_stick_x;
+
+        if (Math.abs(turretInput) < TURRET_DEADZONE) {
+            turretInput = 0;
+        }
+
+        setTurretPower(turretInput * TURRET_POWER);
 
         // =========================================
         // FLYWHEEL - GAMEPAD 2
         // =========================================
 
-        // If someone revs the flywheel, we want to open the launch servo.
-        // When they let go of the launch servo trigger, we want to automatically
-        // close the launch servo.
-        // if (Math.abs(gamepad2.left_trigger) > 0.1) {
-        //     launchServo.setPosition(LAUNCH_RETRACTED);
-        // } else {
-        //     launchServo.setPosition(LAUNCH_EXTENDED
-        //     );
-        // }
-
-        // Maintain flywheel control
         launcher.setMotorRPM(
                 gamepad2.left_trigger,
                 gamepad2.right_trigger,
@@ -183,40 +184,36 @@ public class Teleop extends OpMode {
         previousDpadDown = gamepad2.dpad_down;
 
         // =========================================
-        // INTAKES - GAMEPAD 2
+        // INTAKE - GAMEPAD 2
         // =========================================
 
-        if (gamepad2.left_bumper
-                && !gamepad2.right_bumper) {
+        if (gamepad2.left_bumper && !gamepad2.right_bumper) {
 
-            // Intake forward
             intake.setPower(1.0);
 
-        } else if (gamepad2.right_bumper
-                && !gamepad2.left_bumper) {
+        } else if (gamepad2.right_bumper && !gamepad2.left_bumper) {
 
-            // Intake reverse
             intake.setPower(-1.0);
 
         } else {
 
-            // Stop intakes
             intake.setPower(0);
-
         }
 
         // =========================================
         // TELEMETRY
         // =========================================
 
-        // telemetry.addData("Flower Position", flowerPosition);
-        //
-        // telemetry.addData(
-        //         "Flower Servo",
-        //         flowerPosition == 0 ? "Retracted" :
-        //                 flowerPosition == 1 ? "Half Extended" :
-        //                         "Fully Extended"
-        // );
+        telemetry.addData(
+                "Flower Servo",
+                flowerExtended ? "Down / Extended" : "Up / Retracted"
+        );
+
+        telemetry.addData(
+                "Turret Input",
+                "%.2f",
+                turretInput
+        );
 
         telemetry.addData(
                 "Flywheel RPM",
@@ -232,35 +229,38 @@ public class Teleop extends OpMode {
 
         telemetry.addData(
                 "Intake",
-                gamepad2.left_bumper
-                        && !gamepad2.right_bumper
+                gamepad2.left_bumper && !gamepad2.right_bumper
                         ? "Forward"
-                        : gamepad2.right_bumper
-                        && !gamepad2.left_bumper
+                        : gamepad2.right_bumper && !gamepad2.left_bumper
                         ? "Reverse"
                         : "Stopped"
         );
 
-        // telemetry.addData(
-        //         "Launch Servo",
-        //         launchExtended ? "Extended" : "Retracted"
-        // );
+        // Robot heading, drivetrain powers, and encoder positions
+        drive.telemetryOutput();
 
-        telemetry.addLine("v.3");
+        telemetry.addLine("v.8");
         telemetry.update();
     }
 
     @Override
     public void stop() {
 
-        // Stop intakes when TeleOp ends
+        // Stop intake
         if (intake != null) {
             intake.setPower(0);
         }
 
+        // Stop turret
+        if (turretServo1 != null) {
+            turretServo1.setPower(0);
+        }
 
+        if (turretServo2 != null) {
+            turretServo2.setPower(0);
+        }
 
-        // Stop flywheel when TeleOp ends
+        // Stop flywheel
         if (launcher != null) {
             launcher.setMotorPower(0);
         }

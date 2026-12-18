@@ -1,3 +1,4 @@
+
 package org.firstinspires.ftc.teamcode.action;
 
 import androidx.annotation.NonNull;
@@ -5,6 +6,7 @@ import androidx.annotation.NonNull;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.Range;
 
@@ -25,12 +27,12 @@ public class flywheelpid {
 
     // Normal flywheel target RPM
     public double lowVelocity = 2750;
-    //  public double highVelocity = 2750;
 
     // Reverse flywheel target RPM
     private double reverseRPM = 50;
 
     private double targetRpm = 0;
+
     public boolean isRevving() {
         return targetRpm != 0;
     }
@@ -43,9 +45,6 @@ public class flywheelpid {
     private boolean lastDpadUp = false;
     private boolean lastDpadDown = false;
 
-    /**
-     * Initialize the flywheel motor.
-     */
     public void init(@NonNull OpMode opMode) {
 
         telemetry = opMode.telemetry;
@@ -57,38 +56,25 @@ public class flywheelpid {
                 "Turret Launcher"
         );
 
-        // Use encoder-based motor control.
+        // Reverse flywheel motor direction
+        m1.setDirection(DcMotorSimple.Direction.REVERSE);
+
+        // Use encoder-based motor control
         m1.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
-        // Start with the motor stopped.
+        // Start stopped
         m1.setPower(0);
     }
 
-    /**
-     * Set motor power directly.
-     */
+    // Set motor power directly
     public void setMotorPower(double power) {
 
+        // Correctly limit power between -1 and 1
         power = Range.clip(power, -1.0, 1.0);
 
         m1.setPower(power);
     }
 
-    /**
-     * Run the flywheel using the normal control system.
-     *
-     * leftTrigger:
-     *     Runs at lowVelocity when pressed.
-     *
-     * rightTrigger:
-     *     Retained for the original control system.
-     *
-     * x:
-     *     Toggles distance-based velocity mode.
-     *
-     * distance:
-     *     Distance used to calculate the target RPM.
-     */
     public void setMotorRPM(
             float leftTrigger,
             float rightTrigger,
@@ -96,14 +82,14 @@ public class flywheelpid {
             double distance
     ) {
 
-        // Toggle automatic velocity mode when X is newly pressed.
+        // Toggle automatic velocity mode when X is pressed
         if (x && !lastX) {
             flywheelToggle = !flywheelToggle;
         }
 
         if (leftTrigger > 0.5 && rightTrigger < 0.5) {
 
-            // Normal low-velocity mode.
+            // Normal low-velocity mode
             targetRpm = lowVelocity;
 
             double error = targetRpm - getRPM();
@@ -117,8 +103,7 @@ public class flywheelpid {
 
         } else if (rightTrigger > 0.5 && leftTrigger < 0.5) {
 
-            // Original right-trigger behavior.
-            // The TeleOp reverse control bypasses this branch.
+            // Retain original right-trigger behavior
             double error = targetRpm - getRPM();
 
             double ff = (kV * targetRpm) + kS;
@@ -130,7 +115,7 @@ public class flywheelpid {
 
         } else if (flywheelToggle) {
 
-            // Calculate target RPM from distance.
+            // Calculate target RPM from distance
             targetRpm = Range.clip(
                     -0.0366411 * Math.pow(distance, 2)
                             + 21.04711 * distance
@@ -150,39 +135,27 @@ public class flywheelpid {
 
         } else {
 
-            // Stop when no flywheel mode is active.
+            // Stop when no flywheel mode is active
             targetRpm = 0;
 
             setMotorPower(0);
         }
 
-        // Save button state for the next loop.
         lastX = x;
     }
 
-    /**
-     * Run the flywheel in reverse at the requested RPM.
-     *
-     * A negative velocity tells the motor to rotate
-     * in the opposite direction.
-     */
+    // Run flywheel in reverse
     public void runReverse(double targetReverseRPM) {
 
-        // Convert the requested RPM to encoder ticks per second.
         double targetTicksPerSecond =
                 -targetReverseRPM * encoderCPM * gearRatio / 60.0;
 
         targetRpm = -targetReverseRPM;
 
-        // Command a negative velocity using the motor encoder.
         m1.setVelocity(targetTicksPerSecond);
     }
 
-    /**
-     * Adjust the normal flywheel target RPM.
-     *
-     * Each D-pad press changes the target by 10 RPM.
-     */
+    // Adjust normal flywheel target RPM
     public void adjustLowVelocity(
             boolean dpadUp,
             boolean dpadDown
@@ -200,16 +173,12 @@ public class flywheelpid {
         lastDpadDown = dpadDown;
     }
 
-    /**
-     * Return encoder velocity in ticks per second.
-     */
+    // Return encoder velocity in ticks per second
     public double getTicksPerSec() {
         return m1.getVelocity();
     }
 
-    /**
-     * Convert encoder velocity into RPM.
-     */
+    // Convert encoder velocity into RPM
     public double getRPM() {
 
         return (
@@ -217,9 +186,7 @@ public class flywheelpid {
         ) / gearRatio;
     }
 
-    /**
-     * Display flywheel telemetry.
-     */
+    // Display flywheel telemetry
     public void telemetryOutput() {
 
         telemetry.addData("Target RPM", targetRpm);
@@ -227,9 +194,7 @@ public class flywheelpid {
         telemetry.addData("Low Velocity Setting", lowVelocity);
     }
 
-    /**
-     * Stop the flywheel.
-     */
+    // Stop flywheel
     public void stop() {
 
         targetRpm = 0;

@@ -51,26 +51,31 @@ public class mecanumdrive {
 
         imu = hardwareMap.get(IMU.class, "imu");
 
+        // Control Hub orientation:
+        // Logo UP, USB ports BACKWARD
         RevHubOrientationOnRobot orientation =
                 new RevHubOrientationOnRobot(
                         RevHubOrientationOnRobot.LogoFacingDirection.UP,
-                        RevHubOrientationOnRobot.UsbFacingDirection.FORWARD
+                        RevHubOrientationOnRobot.UsbFacingDirection.BACKWARD
                 );
 
         IMU.Parameters parameters = new IMU.Parameters(orientation);
         imu.initialize(parameters);
 
-        frontLeftDrive.setDirection(DcMotorSimple.Direction.REVERSE);
-        backLeftDrive.setDirection(DcMotorSimple.Direction.REVERSE);
+        // Motor directions
+        frontLeftDrive.setDirection(DcMotorSimple.Direction.FORWARD);
+        backLeftDrive.setDirection(DcMotorSimple.Direction.FORWARD);
 
-        frontRightDrive.setDirection(DcMotorSimple.Direction.FORWARD);
-        backRightDrive.setDirection(DcMotorSimple.Direction.FORWARD);
+        frontRightDrive.setDirection(DcMotorSimple.Direction.REVERSE);
+        backRightDrive.setDirection(DcMotorSimple.Direction.REVERSE);
 
+        // Motor modes
         frontRightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         frontLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         backRightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         backLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
+        // Brake when stopped
         frontRightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         frontLeftDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRightDrive.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -79,23 +84,39 @@ public class mecanumdrive {
         resetHeading();
     }
 
+    // =========================================
+    // FIELD-CENTRIC DRIVE
+    // =========================================
+
     public void setFieldCentricPower(double x, double y, double rot) {
 
+        // Apply deadzone
         x = applyDeadzone(x);
         y = applyDeadzone(y);
         rot = applyDeadzone(rot);
 
+        // Gamepad Y is negative when pushed forward
+        double fieldX = x;
+        double fieldY = -y;
+
+        // Current robot heading
         double botHeading = getHeading();
 
-        // Rotate joystick input using the robot heading
-        double rotX = x * Math.cos(botHeading)
-                - y * Math.sin(botHeading);
+        // Rotate field coordinates into robot coordinates
+        double robotX =
+                fieldX * Math.cos(botHeading)
+                        + fieldY * Math.sin(botHeading);
 
-        double rotY = x * Math.sin(botHeading)
-                + y * Math.cos(botHeading);
+        double robotY =
+                -fieldX * Math.sin(botHeading)
+                        + fieldY * Math.cos(botHeading);
 
-        setPower(rotX, rotY, rot);
+        setPower(robotX, robotY, rot);
     }
+
+    // =========================================
+    // MECANUM DRIVE
+    // =========================================
 
     public void setPower(double x, double y, double rot) {
 
@@ -104,16 +125,36 @@ public class mecanumdrive {
                 1.0
         );
 
-        frontRightPower = (-x - y - rot) / denominator;
-        frontLeftPower = (x - y + rot) / denominator;
-        backRightPower = (x - y - rot) / denominator;
-        backLeftPower = (-x - y + rot) / denominator;
+        // Rotation signs reversed
+        frontLeftPower =
+                (y + x - rot) / denominator;
 
-        frontRightDrive.setPower(frontRightPower * totalSpeed * slowSpeed);
-        frontLeftDrive.setPower(frontLeftPower * totalSpeed * slowSpeed);
-        backRightDrive.setPower(backRightPower * totalSpeed * slowSpeed);
-        backLeftDrive.setPower(backLeftPower * totalSpeed * slowSpeed);
+        frontRightPower =
+                (y - x + rot) / denominator;
+
+        backLeftPower =
+                (y - x - rot) / denominator;
+
+        backRightPower =
+                (y + x + rot) / denominator;
+
+        // Apply motor powers
+        frontRightDrive.setPower(
+                frontRightPower * totalSpeed * slowSpeed);
+
+        frontLeftDrive.setPower(
+                frontLeftPower * totalSpeed * slowSpeed);
+
+        backRightDrive.setPower(
+                backRightPower * totalSpeed * slowSpeed);
+
+        backLeftDrive.setPower(
+                backLeftPower * totalSpeed * slowSpeed);
     }
+
+    // =========================================
+    // SPEED CONTROLS
+    // =========================================
 
     public void slowMode(boolean enable) {
         slowSpeed = enable ? 0.5 : 1.0;
@@ -123,24 +164,34 @@ public class mecanumdrive {
         totalSpeed = Math.max(0.0, Math.min(1.0, speed));
     }
 
+    // =========================================
+    // IMU HEADING
+    // =========================================
+
     public double getHeading() {
 
-        double rawHeading = imu.getRobotYawPitchRollAngles()
-                .getYaw(AngleUnit.RADIANS);
+        double rawHeading =
+                imu.getRobotYawPitchRollAngles()
+                        .getYaw(AngleUnit.RADIANS);
 
         return rawHeading - headingOffset;
     }
 
     public void resetHeading() {
 
-        headingOffset = imu.getRobotYawPitchRollAngles()
-                .getYaw(AngleUnit.RADIANS);
+        headingOffset =
+                imu.getRobotYawPitchRollAngles()
+                        .getYaw(AngleUnit.RADIANS);
     }
 
     public void resetIMU() {
         imu.resetYaw();
         headingOffset = 0.0;
     }
+
+    // =========================================
+    // MOTOR MODES
+    // =========================================
 
     public void runUsingEncoder() {
         frontRightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
@@ -163,29 +214,83 @@ public class mecanumdrive {
         backLeftDrive.setMode(DcMotor.RunMode.RUN_TO_POSITION);
     }
 
+    // =========================================
+    // DEADZONE
+    // =========================================
+
     private double applyDeadzone(double value) {
+
         if (Math.abs(value) < DEADZONE) {
             return 0.0;
         }
+
         return value;
     }
 
+    // =========================================
+    // TELEMETRY
+    // =========================================
+
     public void telemetryOutput() {
 
-        telemetry.addData("Heading", "%.1f°",
+        telemetry.addData(
+                "Heading",
+                "%.1f°",
                 Math.toDegrees(getHeading()));
 
-        telemetry.addData("Front Right Power", df.format(frontRightPower));
-        telemetry.addData("Front Left Power", df.format(frontLeftPower));
-        telemetry.addData("Back Right Power", df.format(backRightPower));
-        telemetry.addData("Back Left Power", df.format(backLeftPower));
+        telemetry.addData(
+                "Front Right Power",
+                df.format(frontRightPower));
 
-        telemetry.addData("Front Left Ticks", frontLeftDrive.getCurrentPosition());
-        telemetry.addData("Front Right Ticks", frontRightDrive.getCurrentPosition());
-        telemetry.addData("Back Left Ticks", backLeftDrive.getCurrentPosition());
-        telemetry.addData("Back Right Ticks", backRightDrive.getCurrentPosition());
+        telemetry.addData(
+                "Front Left Power",
+                df.format(frontLeftPower));
+
+        telemetry.addData(
+                "Back Right Power",
+                df.format(backRightPower));
+
+        telemetry.addData(
+                "Back Left Power",
+                df.format(backLeftPower));
+
+        telemetry.addData(
+                "Front Left Ticks",
+                frontLeftDrive.getCurrentPosition());
+
+        telemetry.addData(
+                "Front Right Ticks",
+                frontRightDrive.getCurrentPosition());
+
+        telemetry.addData(
+                "Back Left Ticks",
+                backLeftDrive.getCurrentPosition());
+
+        telemetry.addData(
+                "Back Right Ticks",
+                backRightDrive.getCurrentPosition());
     }
 
+    // =========================================
+    // STOP
+    // =========================================
+
     public void stop() {
+
+        if (frontRightDrive != null) {
+            frontRightDrive.setPower(0);
+        }
+
+        if (frontLeftDrive != null) {
+            frontLeftDrive.setPower(0);
+        }
+
+        if (backRightDrive != null) {
+            backRightDrive.setPower(0);
+        }
+
+        if (backLeftDrive != null) {
+            backLeftDrive.setPower(0);
+        }
     }
 }
